@@ -28,7 +28,7 @@ const PROGRAMS: Program[] = [
         id: 2,
         title: "테크닉반",
         desc: "런웨이에서의 당당한 워킹과 화보 촬영을 위한 전문 포징을 심화 학습합니다.",
-        duration: "2개월 (주 2회)",
+        duration: "16주 (주 2회)",
         target: "입문반 수료자 또는 경력자",
         image: "/images/academy/02.png"
     },
