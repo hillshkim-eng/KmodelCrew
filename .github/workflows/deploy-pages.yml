@@ -21,14 +21,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # 브라우저에 공개되는 값입니다. secret/service_role 키는 넣지 마세요.
+          VITE_SUPABASE_URL: https://rlsglngahroobhvlstsj.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_BcEDhbt0LK4hMJSJdSMklg_4i33tTTT
+      - name: Add entry pages for client-side routes
+        run: |
+          for page in models programs gallery about contact 404; do
+            cp dist/index.html "dist/$page.html"
+          done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: out
+          path: dist
 
   deploy:
     needs: build

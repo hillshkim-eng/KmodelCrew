@@ -1,51 +1,51 @@
-// 별도 패키지 없이 Supabase REST API(PostgREST)를 호출합니다.
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+import { createClient } from "@supabase/supabase-js";
 
-export interface ProgramOption {
-    id: string;
-    title: string;
+import type { Database } from "../../types/database";
+
+export interface EnvValidationResult {
+  valid: boolean;
+  errors: string[];
 }
 
-export interface NewInquiry {
-    name: string;
-    phone: string;
-    program_id: string | null;
-    message: string | null;
-    privacy_agreed: boolean;
-}
+export function validateSupabaseEnv(url: string, publicKey: string): EnvValidationResult {
+  const errors: string[] = [];
 
-async function request(path: string, init: RequestInit = {}): Promise<Response> {
-    if (!SUPABASE_URL || !SUPABASE_KEY) {
-        throw new Error('Supabase 환경 변수가 설정되지 않았습니다.');
+  if (!url) {
+    errors.push("VITE_SUPABASE_URL is not set");
+  } else {
+    try {
+      new URL(url);
+    } catch {
+      errors.push("VITE_SUPABASE_URL is not a valid URL");
     }
+  }
 
-    const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-        ...init,
-        headers: {
-            apikey: SUPABASE_KEY,
-            'Content-Type': 'application/json',
-            ...init.headers,
-        },
-    });
+  if (!publicKey) {
+    errors.push("VITE_SUPABASE_PUBLISHABLE_KEY or VITE_SUPABASE_ANON_KEY is not set");
+  }
 
-    if (!response.ok) {
-        throw new Error(`Supabase 요청 실패 (${response.status})`);
-    }
-
-    return response;
+  return { valid: errors.length === 0, errors };
 }
 
-export async function getActivePrograms(): Promise<ProgramOption[]> {
-    const response = await request('programs?select=id,title&is_active=eq.true&order=display_order');
-    return response.json();
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL ?? import.meta.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const supabasePublicKey =
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+  import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+  import.meta.env.VITE_SUPABASE_ANON_KEY ??
+  import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
+  "";
+
+const envCheck = validateSupabaseEnv(supabaseUrl, supabasePublicKey);
+if (!envCheck.valid && import.meta.env.DEV) {
+  console.warn("[Supabase] Environment validation failed:", envCheck.errors.join(", "));
 }
 
-export async function createInquiry(inquiry: NewInquiry): Promise<void> {
-    // 방문자에게는 조회 권한이 없으므로 저장 결과를 돌려받지 않습니다.
-    await request('inquiries', {
-        method: 'POST',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify(inquiry),
-    });
-}
+export const hasSupabaseClientEnv = envCheck.valid;
+
+export const supabaseClient = hasSupabaseClientEnv
+  ? createClient<Database>(supabaseUrl, supabasePublicKey, {
+      auth: {
+        persistSession: false,
+      },
+    })
+  : null;
