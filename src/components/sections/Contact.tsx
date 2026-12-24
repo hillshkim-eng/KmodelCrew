@@ -1,18 +1,57 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Phone, MapPin, Instagram, CheckCircle, ChevronRight } from 'lucide-react';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
+import { createInquiry, getActivePrograms, ProgramOption } from '../../lib/supabase/client';
 
 const Contact = () => {
     const [submitted, setSubmitted] = useState(false);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const [submitting, setSubmitting] = useState(false);
+    const [errorMessage, setErrorMessage] = useState('');
+    const [programs, setPrograms] = useState<ProgramOption[]>([]);
+
+    useEffect(() => {
+        getActivePrograms()
+            .then(setPrograms)
+            .catch((error) => console.error(error));
+    }, []);
+
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setSubmitted(true);
-        setTimeout(() => setSubmitted(false), 5000);
+        if (submitting) return;
+
+        const form = new FormData(e.currentTarget);
+        const name = String(form.get('name') ?? '').trim();
+        const phone = String(form.get('phone') ?? '').trim();
+        const program = String(form.get('program') ?? '');
+        const message = String(form.get('message') ?? '').trim();
+
+        if (!name || phone.replace(/[^0-9]/g, '').length < 9) {
+            setErrorMessage('이름과 연락처를 정확히 입력해 주세요.');
+            return;
+        }
+
+        setSubmitting(true);
+        setErrorMessage('');
+        try {
+            await createInquiry({
+                name,
+                phone,
+                program_id: program === 'etc' ? null : program,
+                message: message || null,
+                privacy_agreed: form.get('privacy') === 'on',
+            });
+            setSubmitted(true);
+        } catch (error) {
+            console.error(error);
+            setErrorMessage('접수에 실패했습니다. 잠시 후 다시 시도하시거나 02-6369-2580으로 연락해 주세요.');
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     return (
@@ -104,38 +143,42 @@ const Contact = () => {
                             <form onSubmit={handleSubmit} className="space-y-6">
                                 <Input
                                     label="이름 (Name)"
+                                    name="name"
+                                    maxLength={100}
                                     required
                                     placeholder="홍길동"
                                 />
                                 <Input
                                     label="연락처 (Phone)"
+                                    name="phone"
                                     required
                                     type="tel"
                                     placeholder="010-0000-0000"
                                 />
                                 <div>
                                     <label className="block text-sm font-bold text-gray-700 mb-2">관심 프로그램 (Program) *</label>
-                                    <select required className="w-full h-14 px-4 border border-gray-300 focus:border-accent outline-none transition-all appearance-none bg-white rounded-sm">
+                                    <select name="program" required className="w-full h-14 px-4 border border-gray-300 focus:border-accent outline-none transition-all appearance-none bg-white rounded-sm">
                                         <option value="">과정을 선택해 주세요</option>
-                                        <option value="basic">입문반</option>
-                                        <option value="technique">테크닉반</option>
-                                        <option value="pro">프로반</option>
-                                        <option value="instructor">지도자과정</option>
-                                        <option value="live">라이브커머스반</option>
-                                        <option value="act">연기반</option>
+                                        {programs.map((program) => (
+                                            <option key={program.id} value={program.id}>{program.title.trim()}</option>
+                                        ))}
                                         <option value="etc">기타 상담</option>
                                     </select>
                                 </div>
                                 <div>
                                     <label className="block text-sm font-bold text-gray-700 mb-2">문의 내용 (Message)</label>
-                                    <textarea rows={4} placeholder="궁금하신 내용을 남겨주세요." className="w-full p-4 border border-gray-300 focus:border-accent outline-none transition-all resize-none rounded-sm"></textarea>
+                                    <textarea name="message" maxLength={2000} rows={4} placeholder="궁금하신 내용을 남겨주세요." className="w-full p-4 border border-gray-300 focus:border-accent outline-none transition-all resize-none rounded-sm"></textarea>
                                 </div>
                                 <div className="flex items-center space-x-2">
-                                    <input required type="checkbox" id="privacy" className="w-5 h-5 accent-accent" />
+                                    <input required type="checkbox" id="privacy" name="privacy" className="w-5 h-5 accent-accent" />
                                     <label htmlFor="privacy" className="text-sm text-gray-600">개인정보 수집 및 이용에 동의합니다.</label>
                                 </div>
+                                {errorMessage && (
+                                    <p role="alert" className="text-sm text-error">{errorMessage}</p>
+                                )}
                                 <Button
                                     type="submit"
+                                    loading={submitting}
                                     fullWidth
                                     size="large"
                                     rightIcon={<ChevronRight className="w-6 h-6" />}
